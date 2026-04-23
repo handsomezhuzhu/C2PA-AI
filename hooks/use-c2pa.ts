@@ -58,12 +58,14 @@ export interface UseC2PAReturn {
 
 // C2PA SDK 类型
 interface C2PAReader {
-  manifestStore: C2PAManifestStore | null;
-  dispose: () => void;
+  manifestStore: () => Promise<C2PAManifestStore | null>;
+  free: () => Promise<void>;
 }
 
 interface C2PAInstance {
-  read: (blob: Blob) => Promise<C2PAReader>;
+  reader: {
+    fromBlob: (mimeType: string, blob: Blob) => Promise<C2PAReader>;
+  };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -135,41 +137,52 @@ function parseAIInfo(manifestStore: C2PAManifestStore): {
 
     // c2pa.actions 断言中的 AI 生成标记
     if (label.includes("actions") && data) {
-      const actions = (data as { actions?: Array<{ action?: string; softwareAgent?: string }> }).actions;
+      const actions = (data as { actions?: Array<{ action?: string; softwareAgent?: unknown }> }).actions;
       if (Array.isArray(actions)) {
         for (const action of actions) {
           if (
             action.action?.includes("c2pa.created") ||
             action.action?.includes("c2pa.generated")
           ) {
-            const agent = action.softwareAgent || "";
+            // softwareAgent 可能是字符串或对象
+            let agentStr = "";
+            if (typeof action.softwareAgent === "string") {
+              agentStr = action.softwareAgent;
+            } else if (action.softwareAgent && typeof action.softwareAgent === "object") {
+              // 可能是 { name: "...", version: "..." } 格式
+              const agentObj = action.softwareAgent as { name?: string; version?: string };
+              agentStr = agentObj.name || JSON.stringify(action.softwareAgent);
+            }
+            
+            const agentLower = agentStr.toLowerCase();
+            
             if (
-              agent.toLowerCase().includes("openai") ||
-              agent.toLowerCase().includes("dall-e") ||
-              agent.toLowerCase().includes("chatgpt")
+              agentLower.includes("openai") ||
+              agentLower.includes("dall-e") ||
+              agentLower.includes("chatgpt")
             ) {
               return { isAIGenerated: true, aiProvider: "OpenAI" };
             }
             if (
-              agent.toLowerCase().includes("adobe") ||
-              agent.toLowerCase().includes("firefly")
+              agentLower.includes("adobe") ||
+              agentLower.includes("firefly")
             ) {
               return { isAIGenerated: true, aiProvider: "Adobe Firefly" };
             }
             if (
-              agent.toLowerCase().includes("google") ||
-              agent.toLowerCase().includes("imagen")
+              agentLower.includes("google") ||
+              agentLower.includes("imagen")
             ) {
               return { isAIGenerated: true, aiProvider: "Google Imagen" };
             }
-            if (agent.toLowerCase().includes("microsoft")) {
+            if (agentLower.includes("microsoft")) {
               return { isAIGenerated: true, aiProvider: "Microsoft" };
             }
-            if (agent.toLowerCase().includes("stability")) {
+            if (agentLower.includes("stability")) {
               return { isAIGenerated: true, aiProvider: "Stability AI" };
             }
             // 通用 AI 生成检测
-            return { isAIGenerated: true, aiProvider: agent || "未知 AI 工具" };
+            return { isAIGenerated: true, aiProvider: agentStr || "未知 AI 工具" };
           }
         }
       }
@@ -281,8 +294,8 @@ export function useC2PA(): UseC2PAReturn {
   // 清理 reader
   useEffect(() => {
     return () => {
-      if (readerRef.current?.dispose) {
-        readerRef.current.dispose();
+      if (readerRef.current?.free) {
+        readerRef.current.free();
       }
     };
   }, []);
@@ -293,9 +306,9 @@ export function useC2PA(): UseC2PAReturn {
     setResult(null);
 
     // 清理之前的 reader
-    if (readerRef.current?.dispose) {
+    if (readerRef.current?.free) {
       try {
-        readerRef.current.dispose();
+        await readerRef.current.free();
       } catch {
         // ignore
       }
@@ -305,10 +318,44 @@ export function useC2PA(): UseC2PAReturn {
     try {
       const c2pa = await initializeC2PA();
       
-      const reader = await c2pa.read(file);
-      readerRef.current = reader;
-
-      const manifestStore = reader.manifestStore;
+      console.log("[v0] c2pa object:", c2pa);
+      console.log("[v0] c2pa keys:", Object.keys(c2pa));
+      console.log("[v0] c2pa.read:", typeof c2pa.read);
+      console.log("[v0] c2pa.reader:", c2pa.reader);
+      
+      // 尝试不同的 API 调用方式
+      let manifestStore: C2PAManifestStore | null = null;
+      
+      // 方式1: c2pa.read(blob)
+      if (typeof c2pa.read === "function") {
+        console.log("[v0] 使用 c2pa.read(blob)");
+        const result = await c2pa.read(file);
+        console.log("[v0] read result:", result);
+        manifestStore = result?.manifestStore || result;
+      }
+      // 方式2: c2pa.reader.fromBlob()
+      else if (c2pa.reader?.fromBlob) {
+        console.log("[v0] 使用 c2pa.reader.fromBlob()");
+        const reader = await c2pa.reader.fromBlob(file.type || "application/octet-stream", file);
+        console.log("[v0] reader result:", reader);
+        readerRef.current = reader;
+        if (reader) {
+          if (typeof reader.manifestStore === "function") {
+            manifestStore = await reader.manifestStore();
+          } else {
+            manifestStore = reader.manifestStore;
+          }
+        }
+      }
+      // 方式3: 直接调用 c2pa(blob)
+      else if (typeof c2pa === "function") {
+        console.log("[v0] 使用 c2pa(blob)");
+        const result = await c2pa(file);
+        console.log("[v0] result:", result);
+        manifestStore = result?.manifestStore || result;
+      }
+      
+      console.log("[v0] manifestStore:", manifestStore);
 
       if (!manifestStore || !manifestStore.active_manifest) {
         setResult({
@@ -351,8 +398,8 @@ export function useC2PA(): UseC2PAReturn {
   const reset = useCallback(() => {
     setResult(null);
     setError(null);
-    if (readerRef.current?.dispose) {
-      readerRef.current.dispose();
+    if (readerRef.current?.free) {
+      readerRef.current.free();
       readerRef.current = null;
     }
   }, []);
