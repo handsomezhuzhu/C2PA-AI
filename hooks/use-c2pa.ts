@@ -137,41 +137,52 @@ function parseAIInfo(manifestStore: C2PAManifestStore): {
 
     // c2pa.actions 断言中的 AI 生成标记
     if (label.includes("actions") && data) {
-      const actions = (data as { actions?: Array<{ action?: string; softwareAgent?: string }> }).actions;
+      const actions = (data as { actions?: Array<{ action?: string; softwareAgent?: unknown }> }).actions;
       if (Array.isArray(actions)) {
         for (const action of actions) {
           if (
             action.action?.includes("c2pa.created") ||
             action.action?.includes("c2pa.generated")
           ) {
-            const agent = action.softwareAgent || "";
+            // softwareAgent 可能是字符串或对象
+            let agentStr = "";
+            if (typeof action.softwareAgent === "string") {
+              agentStr = action.softwareAgent;
+            } else if (action.softwareAgent && typeof action.softwareAgent === "object") {
+              // 可能是 { name: "...", version: "..." } 格式
+              const agentObj = action.softwareAgent as { name?: string; version?: string };
+              agentStr = agentObj.name || JSON.stringify(action.softwareAgent);
+            }
+            
+            const agentLower = agentStr.toLowerCase();
+            
             if (
-              agent.toLowerCase().includes("openai") ||
-              agent.toLowerCase().includes("dall-e") ||
-              agent.toLowerCase().includes("chatgpt")
+              agentLower.includes("openai") ||
+              agentLower.includes("dall-e") ||
+              agentLower.includes("chatgpt")
             ) {
               return { isAIGenerated: true, aiProvider: "OpenAI" };
             }
             if (
-              agent.toLowerCase().includes("adobe") ||
-              agent.toLowerCase().includes("firefly")
+              agentLower.includes("adobe") ||
+              agentLower.includes("firefly")
             ) {
               return { isAIGenerated: true, aiProvider: "Adobe Firefly" };
             }
             if (
-              agent.toLowerCase().includes("google") ||
-              agent.toLowerCase().includes("imagen")
+              agentLower.includes("google") ||
+              agentLower.includes("imagen")
             ) {
               return { isAIGenerated: true, aiProvider: "Google Imagen" };
             }
-            if (agent.toLowerCase().includes("microsoft")) {
+            if (agentLower.includes("microsoft")) {
               return { isAIGenerated: true, aiProvider: "Microsoft" };
             }
-            if (agent.toLowerCase().includes("stability")) {
+            if (agentLower.includes("stability")) {
               return { isAIGenerated: true, aiProvider: "Stability AI" };
             }
             // 通用 AI 生成检测
-            return { isAIGenerated: true, aiProvider: agent || "未知 AI 工具" };
+            return { isAIGenerated: true, aiProvider: agentStr || "未知 AI 工具" };
           }
         }
       }
