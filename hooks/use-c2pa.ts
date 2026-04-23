@@ -58,30 +58,34 @@ export interface UseC2PAReturn {
 
 // C2PA SDK 类型
 interface C2PAReader {
-  manifestStore: () => Promise<C2PAManifestStore | null>;
-  free: () => Promise<void>;
+  manifestStore: C2PAManifestStore | null;
+  dispose: () => void;
 }
 
 interface C2PAInstance {
-  reader: {
-    fromBlob: (type: string, blob: Blob) => Promise<C2PAReader>;
-  };
+  read: (blob: Blob) => Promise<C2PAReader>;
 }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type C2PAModule = { createC2pa: (options?: { wasmSrc?: string }) => Promise<any> };
 
 // 全局 SDK 实例缓存
 let c2paInstance: C2PAInstance | null = null;
 let c2paInitPromise: Promise<C2PAInstance> | null = null;
+let c2paModule: C2PAModule | null = null;
 
 // C2PA SDK CDN 版本
-const C2PA_VERSION = "0.5.5";
-const C2PA_CDN_URL = `https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@${C2PA_VERSION}/+esm`;
-const C2PA_WASM_URL = `https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@${C2PA_VERSION}/dist/resources/c2pa_bg.wasm`;
+const C2PA_VERSION = "0.6.1";
+const C2PA_ESM_CDN = `https://esm.sh/@contentauth/c2pa-web@${C2PA_VERSION}`;
+const C2PA_WASM_CDN = `https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@${C2PA_VERSION}/dist/resources/c2pa_bg.wasm`;
 
-// 动态加载 C2PA SDK
-async function loadC2paFromCDN(): Promise<{ createC2pa: (options?: { wasmSrc?: string }) => Promise<unknown> }> {
-  // 使用 Function constructor 避免 webpack 静态分析
-  const dynamicImport = new Function("url", "return import(url)");
-  return dynamicImport(C2PA_CDN_URL);
+// 从 CDN 动态加载 ES Module
+async function loadC2paModule(): Promise<C2PAModule> {
+  if (c2paModule) return c2paModule;
+  
+  // 使用 esm.sh CDN 加载 ES Module
+  c2paModule = await import(/* webpackIgnore: true */ C2PA_ESM_CDN) as C2PAModule;
+  return c2paModule;
 }
 
 // 初始化 C2PA SDK
@@ -91,11 +95,13 @@ async function initializeC2PA(): Promise<C2PAInstance> {
 
   c2paInitPromise = (async () => {
     try {
-      const { createC2pa } = await loadC2paFromCDN();
-      const c2pa = await createC2pa({
-        wasmSrc: C2PA_WASM_URL,
+      const mod = await loadC2paModule();
+      
+      const c2pa = await mod.createC2pa({
+        wasmSrc: C2PA_WASM_CDN,
       });
-      c2paInstance = c2pa as unknown as C2PAInstance;
+      
+      c2paInstance = c2pa as C2PAInstance;
       return c2paInstance;
     } catch (err) {
       c2paInitPromise = null;
@@ -256,11 +262,13 @@ export function useC2PA(): UseC2PAReturn {
 
     initializeC2PA()
       .then(() => {
-        if (mounted) setIsInitialized(true);
+        if (mounted) {
+          setIsInitialized(true);
+        }
       })
       .catch((err) => {
         if (mounted) {
-          console.error("C2PA SDK 初始化失败:", err);
+          console.error("[v0] C2PA SDK 初始化失败:", err);
           setError("C2PA 验证引擎加载失败，请刷新页面重试");
         }
       });
@@ -273,8 +281,8 @@ export function useC2PA(): UseC2PAReturn {
   // 清理 reader
   useEffect(() => {
     return () => {
-      if (readerRef.current) {
-        readerRef.current.free().catch(console.error);
+      if (readerRef.current?.dispose) {
+        readerRef.current.dispose();
       }
     };
   }, []);
@@ -285,9 +293,9 @@ export function useC2PA(): UseC2PAReturn {
     setResult(null);
 
     // 清理之前的 reader
-    if (readerRef.current) {
+    if (readerRef.current?.dispose) {
       try {
-        await readerRef.current.free();
+        readerRef.current.dispose();
       } catch {
         // ignore
       }
@@ -296,10 +304,11 @@ export function useC2PA(): UseC2PAReturn {
 
     try {
       const c2pa = await initializeC2PA();
-      const reader = await c2pa.reader.fromBlob(file.type, file);
+      
+      const reader = await c2pa.read(file);
       readerRef.current = reader;
 
-      const manifestStore = await reader.manifestStore();
+      const manifestStore = reader.manifestStore;
 
       if (!manifestStore || !manifestStore.active_manifest) {
         setResult({
@@ -330,7 +339,7 @@ export function useC2PA(): UseC2PAReturn {
         });
       }
     } catch (err) {
-      console.error("验证文件时出错:", err);
+      console.error("[v0] 验证文件时出错:", err);
       setError(
         err instanceof Error ? err.message : "验证过程中发生未知错误"
       );
@@ -342,8 +351,8 @@ export function useC2PA(): UseC2PAReturn {
   const reset = useCallback(() => {
     setResult(null);
     setError(null);
-    if (readerRef.current) {
-      readerRef.current.free().catch(console.error);
+    if (readerRef.current?.dispose) {
+      readerRef.current.dispose();
       readerRef.current = null;
     }
   }, []);
