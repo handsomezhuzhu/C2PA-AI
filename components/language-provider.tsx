@@ -12,8 +12,12 @@ const zhTranslations: Translations = {
   "app.title": "AI 图片检测器",
   "app.subtitle": "C2PA / Content Credentials 验证工具",
   "app.disclaimer.title": "辅助验证工具声明",
-  "app.disclaimer.text":
-    "本工具仅能检测包含 C2PA 数字签名或特定水印的图片。未检测到标记不代表图片不是 AI 生成的——许多 AI 工具（如 Midjourney、本地 Stable Diffusion 等）不添加任何可检测标记，或标记可能已被移除。所有处理均在您的浏览器本地完成，文件不会上传到任何服务器。",
+  "app.disclaimer.text1":
+    "本工具仅能检测包含 C2PA 数字签名或特定水印的图片。",
+  "app.disclaimer.highlight":
+    "未检测到标记不代表图片不是 AI 生成的",
+  "app.disclaimer.text2":
+    "——许多 AI 工具（如 Midjourney、本地 Stable Diffusion 等）不添加任何可检测标记，或标记可能已被移除。所有处理均在您的浏览器本地完成，文件不会上传到任何服务器。",
   "tab.verify": "验证图片",
   "tab.info": "支持的技术",
   "upload.loading": "正在加载 C2PA 验证引擎...",
@@ -77,8 +81,12 @@ const enTranslations: Translations = {
   "app.title": "AI Image Detector",
   "app.subtitle": "C2PA / Content Credentials Verification Tool",
   "app.disclaimer.title": "Auxiliary Verification Tool Disclaimer",
-  "app.disclaimer.text":
-    "This tool can only detect images containing C2PA digital signatures or specific watermarks. Not detecting a marker does not mean the image is not AI-generated—many AI tools (such as Midjourney, local Stable Diffusion, etc.) do not add any detectable markers, or markers may have been removed. All processing is done locally in your browser, and files are not uploaded to any server.",
+  "app.disclaimer.text1":
+    "This tool can only detect images containing C2PA digital signatures or specific watermarks. ",
+  "app.disclaimer.highlight":
+    "Not detecting a marker does not mean the image is not AI-generated",
+  "app.disclaimer.text2":
+    "—many AI tools (such as Midjourney, local Stable Diffusion, etc.) do not add any detectable markers, or markers may have been removed. All processing is done locally in your browser, and files are not uploaded to any server.",
   "tab.verify": "Verify Image",
   "tab.info": "Supported Technologies",
   "upload.loading": "Loading C2PA verification engine...",

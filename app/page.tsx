@@ -54,7 +54,9 @@ export default function HomePage() {
                   {t("app.disclaimer.title")}
                 </p>
                 <p className="text-muted-foreground mt-1">
-                  {t("app.disclaimer.text")}
+                  {t("app.disclaimer.text1")}
+                  <strong className="text-destructive">{t("app.disclaimer.highlight")}</strong>
+                  {t("app.disclaimer.text2")}
                 </p>
               </div>
             </div>
