@@ -318,26 +318,21 @@ export function useC2PA(): UseC2PAReturn {
     try {
       const c2pa = await initializeC2PA();
       
-      console.log("[v0] c2pa object:", c2pa);
-      console.log("[v0] c2pa keys:", Object.keys(c2pa));
-      console.log("[v0] c2pa.read:", typeof c2pa.read);
-      console.log("[v0] c2pa.reader:", c2pa.reader);
+      // 使用 any 类型进行动态 API 检测
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const c2paAny = c2pa as any;
       
       // 尝试不同的 API 调用方式
       let manifestStore: C2PAManifestStore | null = null;
       
       // 方式1: c2pa.read(blob)
-      if (typeof c2pa.read === "function") {
-        console.log("[v0] 使用 c2pa.read(blob)");
-        const result = await c2pa.read(file);
-        console.log("[v0] read result:", result);
+      if (typeof c2paAny.read === "function") {
+        const result = await c2paAny.read(file);
         manifestStore = result?.manifestStore || result;
       }
       // 方式2: c2pa.reader.fromBlob()
-      else if (c2pa.reader?.fromBlob) {
-        console.log("[v0] 使用 c2pa.reader.fromBlob()");
-        const reader = await c2pa.reader.fromBlob(file.type || "application/octet-stream", file);
-        console.log("[v0] reader result:", reader);
+      else if (c2paAny.reader?.fromBlob) {
+        const reader = await c2paAny.reader.fromBlob(file.type || "application/octet-stream", file);
         readerRef.current = reader;
         if (reader) {
           if (typeof reader.manifestStore === "function") {
@@ -348,14 +343,10 @@ export function useC2PA(): UseC2PAReturn {
         }
       }
       // 方式3: 直接调用 c2pa(blob)
-      else if (typeof c2pa === "function") {
-        console.log("[v0] 使用 c2pa(blob)");
-        const result = await c2pa(file);
-        console.log("[v0] result:", result);
+      else if (typeof c2paAny === "function") {
+        const result = await c2paAny(file);
         manifestStore = result?.manifestStore || result;
       }
-      
-      console.log("[v0] manifestStore:", manifestStore);
 
       if (!manifestStore || !manifestStore.active_manifest) {
         setResult({
