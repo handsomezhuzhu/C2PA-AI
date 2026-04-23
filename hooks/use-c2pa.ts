@@ -76,18 +76,85 @@ let c2paInstance: C2PAInstance | null = null;
 let c2paInitPromise: Promise<C2PAInstance> | null = null;
 let c2paModule: C2PAModule | null = null;
 
-// C2PA SDK CDN 版本
+// C2PA SDK 版本
 const C2PA_VERSION = "0.6.1";
-const C2PA_ESM_CDN = `https://esm.sh/@contentauth/c2pa-web@${C2PA_VERSION}`;
-const C2PA_WASM_CDN = `https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@${C2PA_VERSION}/dist/resources/c2pa_bg.wasm`;
 
-// 从 CDN 动态加载 ES Module
+// CDN 源配置 - 多源 fallback
+const CDN_SOURCES = [
+  // 国内镜像优先 (npmmirror - 原淘宝镜像)
+  {
+    name: "npmmirror",
+    module: `https://registry.npmmirror.com/@contentauth/c2pa-web/${C2PA_VERSION}/files/dist/c2pa.esm.min.js`,
+    wasm: `https://registry.npmmirror.com/@contentauth/c2pa-web/${C2PA_VERSION}/files/dist/assets/wasm/c2pa.wasm`,
+  },
+  // jsdelivr (国内有节点)
+  {
+    name: "jsdelivr",
+    module: `https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@${C2PA_VERSION}/dist/c2pa.esm.min.js`,
+    wasm: `https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@${C2PA_VERSION}/dist/assets/wasm/c2pa.wasm`,
+  },
+  // unpkg 备用
+  {
+    name: "unpkg",
+    module: `https://unpkg.com/@contentauth/c2pa-web@${C2PA_VERSION}/dist/c2pa.esm.min.js`,
+    wasm: `https://unpkg.com/@contentauth/c2pa-web@${C2PA_VERSION}/dist/assets/wasm/c2pa.wasm`,
+  },
+  // esm.sh 备用
+  {
+    name: "esm.sh",
+    module: `https://esm.sh/@contentauth/c2pa-web@${C2PA_VERSION}`,
+    wasm: `https://esm.sh/@contentauth/c2pa-web@${C2PA_VERSION}/dist/assets/wasm/c2pa.wasm`,
+  },
+];
+
+// 当前使用的 CDN 源索引
+let currentCDNIndex = 0;
+let currentWasmUrl = CDN_SOURCES[0].wasm;
+
+// 测试 URL 是否可访问
+async function testUrl(url: string, timeout = 5000): Promise<boolean> {
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
+    const response = await fetch(url, { 
+      method: "HEAD", 
+      signal: controller.signal,
+      mode: "cors",
+    });
+    clearTimeout(timeoutId);
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+// 从 CDN 动态加载 ES Module，带 fallback
 async function loadC2paModule(): Promise<C2PAModule> {
   if (c2paModule) return c2paModule;
   
-  // 使用 esm.sh CDN 加载 ES Module
-  c2paModule = await import(/* webpackIgnore: true */ C2PA_ESM_CDN) as C2PAModule;
-  return c2paModule;
+  // 尝试每个 CDN 源
+  for (let i = currentCDNIndex; i < CDN_SOURCES.length; i++) {
+    const source = CDN_SOURCES[i];
+    try {
+      // 先测试 WASM 文件是否可访问（通常更能反映 CDN 可用性）
+      const wasmAccessible = await testUrl(source.wasm, 3000);
+      if (!wasmAccessible && i < CDN_SOURCES.length - 1) {
+        continue; // 跳过不可用的源
+      }
+      
+      c2paModule = await import(/* webpackIgnore: true */ source.module) as C2PAModule;
+      currentCDNIndex = i;
+      currentWasmUrl = source.wasm;
+      return c2paModule;
+    } catch (err) {
+      if (i === CDN_SOURCES.length - 1) {
+        throw new Error(`所有 CDN 源均不可用: ${err}`);
+      }
+      // 继续尝试下一个源
+    }
+  }
+  
+  throw new Error("无法加载 C2PA SDK");
 }
 
 // 初始化 C2PA SDK
@@ -100,7 +167,7 @@ async function initializeC2PA(): Promise<C2PAInstance> {
       const mod = await loadC2paModule();
       
       const c2pa = await mod.createC2pa({
-        wasmSrc: C2PA_WASM_CDN,
+        wasmSrc: currentWasmUrl,
       });
       
       c2paInstance = c2pa as C2PAInstance;
