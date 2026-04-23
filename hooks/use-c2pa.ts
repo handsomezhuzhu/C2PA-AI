@@ -307,12 +307,44 @@ export function useC2PA(): UseC2PAReturn {
     try {
       const c2pa = await initializeC2PA();
       
-      // 使用正确的 API: c2pa.reader.fromBlob(mimeType, blob)
-      const reader = await c2pa.reader.fromBlob(file.type || "application/octet-stream", file);
-      readerRef.current = reader;
-
-      // manifestStore 是一个异步方法
-      const manifestStore = await reader.manifestStore();
+      console.log("[v0] c2pa object:", c2pa);
+      console.log("[v0] c2pa keys:", Object.keys(c2pa));
+      console.log("[v0] c2pa.read:", typeof c2pa.read);
+      console.log("[v0] c2pa.reader:", c2pa.reader);
+      
+      // 尝试不同的 API 调用方式
+      let manifestStore: C2PAManifestStore | null = null;
+      
+      // 方式1: c2pa.read(blob)
+      if (typeof c2pa.read === "function") {
+        console.log("[v0] 使用 c2pa.read(blob)");
+        const result = await c2pa.read(file);
+        console.log("[v0] read result:", result);
+        manifestStore = result?.manifestStore || result;
+      }
+      // 方式2: c2pa.reader.fromBlob()
+      else if (c2pa.reader?.fromBlob) {
+        console.log("[v0] 使用 c2pa.reader.fromBlob()");
+        const reader = await c2pa.reader.fromBlob(file.type || "application/octet-stream", file);
+        console.log("[v0] reader result:", reader);
+        readerRef.current = reader;
+        if (reader) {
+          if (typeof reader.manifestStore === "function") {
+            manifestStore = await reader.manifestStore();
+          } else {
+            manifestStore = reader.manifestStore;
+          }
+        }
+      }
+      // 方式3: 直接调用 c2pa(blob)
+      else if (typeof c2pa === "function") {
+        console.log("[v0] 使用 c2pa(blob)");
+        const result = await c2pa(file);
+        console.log("[v0] result:", result);
+        manifestStore = result?.manifestStore || result;
+      }
+      
+      console.log("[v0] manifestStore:", manifestStore);
 
       if (!manifestStore || !manifestStore.active_manifest) {
         setResult({
