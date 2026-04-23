@@ -3,9 +3,11 @@
 import { useCallback, useState, useEffect } from "react";
 import { Upload, ImageIcon, X, FileWarning, Clipboard } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/language-provider";
 
 interface FileUploadProps {
   onFileSelect: (file: File) => void;
+  onClear?: () => void;
   isLoading?: boolean;
   disabled?: boolean;
 }
@@ -25,6 +27,7 @@ const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
 export function FileUpload({
   onFileSelect,
+  onClear,
   isLoading = false,
   disabled = false,
 }: FileUploadProps) {
@@ -32,16 +35,20 @@ export function FileUpload({
   const [preview, setPreview] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { language, t } = useLanguage();
 
-  const validateFile = useCallback((file: File): string | null => {
-    if (!SUPPORTED_TYPES.includes(file.type)) {
-      return "不支持的文件格式。请上传 JPEG、PNG、WebP、GIF、TIFF、AVIF 图片或 MP4、MOV 视频。";
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      return "文件大小超过 50MB 限制。";
-    }
-    return null;
-  }, []);
+  const validateFile = useCallback(
+    (file: File): string | null => {
+      if (!SUPPORTED_TYPES.includes(file.type)) {
+        return t("error.unsupportedFormat");
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        return t("error.fileTooLarge");
+      }
+      return null;
+    },
+    [t]
+  );
 
   const handleFile = useCallback(
     (file: File) => {
@@ -115,7 +122,8 @@ export function FileUpload({
     setPreview(null);
     setFileName(null);
     setError(null);
-  }, []);
+    onClear?.();
+  }, [onClear]);
 
   // 处理 Ctrl+V 粘贴
   const handlePaste = useCallback(
@@ -182,16 +190,18 @@ export function FileUpload({
           <div className="relative w-full max-w-sm">
             <img
               src={preview}
-              alt="预览"
+              alt={t("upload.preview")}
               className="w-full h-auto max-h-[200px] object-contain rounded-lg shadow-sm"
             />
             {!isLoading && (
               <button
+                type="button"
                 onClick={(e) => {
+                  e.preventDefault();
                   e.stopPropagation();
                   clearFile();
                 }}
-                className="absolute -top-2 -right-2 p-1 rounded-full bg-destructive text-destructive-foreground shadow-md hover:bg-destructive/90 transition-colors"
+                className="absolute -top-2 -right-2 p-1.5 rounded-full bg-foreground text-background shadow-md hover:bg-foreground/80 transition-colors z-10"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -224,23 +234,23 @@ export function FileUpload({
 
             <div>
               <p className="text-base font-medium text-foreground">
-                {isDragOver ? "释放以上传文件" : "拖放图片或视频到这里"}
+                {isDragOver ? t("upload.release") : t("upload.dragDrop")}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                或点击选择文件
+                {t("upload.clickSelect")}
               </p>
               <p className="mt-1 text-xs text-muted-foreground flex items-center justify-center gap-1">
                 <Clipboard className="w-3 h-3" />
-                <span>支持 Ctrl+V 粘贴图片</span>
+                <span>{t("upload.paste")}</span>
               </p>
             </div>
 
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <ImageIcon className="w-4 h-4" />
-              <span>支持 JPEG, PNG, WebP, GIF, TIFF, AVIF, MP4, MOV</span>
+              <span>{t("upload.formats")}</span>
             </div>
 
-            <p className="text-xs text-muted-foreground">最大 50MB</p>
+            <p className="text-xs text-muted-foreground">{t("upload.maxSize")}</p>
           </div>
         )}
       </div>
