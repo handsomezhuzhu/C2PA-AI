@@ -58,12 +58,14 @@ export interface UseC2PAReturn {
 
 // C2PA SDK 类型
 interface C2PAReader {
-  manifestStore: C2PAManifestStore | null;
-  dispose: () => void;
+  manifestStore: () => Promise<C2PAManifestStore | null>;
+  free: () => Promise<void>;
 }
 
 interface C2PAInstance {
-  read: (blob: Blob) => Promise<C2PAReader>;
+  reader: {
+    fromBlob: (mimeType: string, blob: Blob) => Promise<C2PAReader>;
+  };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -281,8 +283,8 @@ export function useC2PA(): UseC2PAReturn {
   // 清理 reader
   useEffect(() => {
     return () => {
-      if (readerRef.current?.dispose) {
-        readerRef.current.dispose();
+      if (readerRef.current?.free) {
+        readerRef.current.free();
       }
     };
   }, []);
@@ -293,9 +295,9 @@ export function useC2PA(): UseC2PAReturn {
     setResult(null);
 
     // 清理之前的 reader
-    if (readerRef.current?.dispose) {
+    if (readerRef.current?.free) {
       try {
-        readerRef.current.dispose();
+        await readerRef.current.free();
       } catch {
         // ignore
       }
@@ -305,10 +307,12 @@ export function useC2PA(): UseC2PAReturn {
     try {
       const c2pa = await initializeC2PA();
       
-      const reader = await c2pa.read(file);
+      // 使用正确的 API: c2pa.reader.fromBlob(mimeType, blob)
+      const reader = await c2pa.reader.fromBlob(file.type || "application/octet-stream", file);
       readerRef.current = reader;
 
-      const manifestStore = reader.manifestStore;
+      // manifestStore 是一个异步方法
+      const manifestStore = await reader.manifestStore();
 
       if (!manifestStore || !manifestStore.active_manifest) {
         setResult({
@@ -351,8 +355,8 @@ export function useC2PA(): UseC2PAReturn {
   const reset = useCallback(() => {
     setResult(null);
     setError(null);
-    if (readerRef.current?.dispose) {
-      readerRef.current.dispose();
+    if (readerRef.current?.free) {
+      readerRef.current.free();
       readerRef.current = null;
     }
   }, []);
