@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   ScanSearch,
   Info,
@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FileUpload } from "@/components/file-upload";
+import { FileUpload, type FileUploadRef } from "@/components/file-upload";
 import { VerificationResult } from "@/components/verification-result";
 import { TechInfo } from "@/components/tech-info";
 import { Header } from "@/components/header";
@@ -20,6 +20,7 @@ import { useLanguage } from "@/components/language-provider";
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState("verify");
+  const fileUploadRef = useRef<FileUploadRef>(null);
   const { isLoading, isInitialized, error, result, verifyFile, reset } =
     useC2PA();
   const { t } = useLanguage();
@@ -30,6 +31,11 @@ export default function HomePage() {
 
   const handleReset = () => {
     reset();
+  };
+
+  const handleFullReset = () => {
+    reset();
+    fileUploadRef.current?.clear();
   };
 
   return (
@@ -85,6 +91,7 @@ export default function HomePage() {
             {isInitialized && (
               <>
                 <FileUpload
+                  ref={fileUploadRef}
                   onFileSelect={handleFileSelect}
                   onClear={handleReset}
                   isLoading={isLoading}
@@ -120,7 +127,7 @@ export default function HomePage() {
                             variant="outline"
                             size="sm"
                             className="mt-3"
-                            onClick={handleReset}
+                            onClick={handleFullReset}
                           >
                             <RefreshCw className="w-4 h-4 mr-2" />
                             {t("button.retry")}
@@ -136,7 +143,7 @@ export default function HomePage() {
                   <div className="space-y-4">
                     <VerificationResult result={result} />
                     <div className="flex justify-center">
-                      <Button variant="outline" onClick={handleReset}>
+                      <Button variant="outline" onClick={handleFullReset}>
                         <RefreshCw className="w-4 h-4 mr-2" />
                         {t("button.verifyAnother")}
                       </Button>

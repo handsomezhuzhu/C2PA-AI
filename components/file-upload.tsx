@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useState, useEffect } from "react";
+import { useCallback, useState, useEffect, useImperativeHandle, forwardRef } from "react";
 import { Upload, ImageIcon, X, FileWarning, Clipboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language-provider";
+
+export interface FileUploadRef {
+  clear: () => void;
+}
 
 interface FileUploadProps {
   onFileSelect: (file: File) => void;
@@ -25,17 +29,17 @@ const SUPPORTED_TYPES = [
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
-export function FileUpload({
+export const FileUpload = forwardRef<FileUploadRef, FileUploadProps>(function FileUpload({
   onFileSelect,
   onClear,
   isLoading = false,
   disabled = false,
-}: FileUploadProps) {
+}, ref) {
   const [isDragOver, setIsDragOver] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
 
   const validateFile = useCallback(
     (file: File): string | null => {
@@ -124,6 +128,11 @@ export function FileUpload({
     setError(null);
     onClear?.();
   }, [onClear]);
+
+  // 暴露 clear 方法给父组件
+  useImperativeHandle(ref, () => ({
+    clear: clearFile,
+  }), [clearFile]);
 
   // 处理 Ctrl+V 粘贴
   const handlePaste = useCallback(
@@ -265,4 +274,4 @@ export function FileUpload({
       )}
     </div>
   );
-}
+});

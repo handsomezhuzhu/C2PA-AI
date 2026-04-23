@@ -281,7 +281,7 @@ export function VerificationResult({ result }: VerificationResultProps) {
                 {language === "zh" ? (
                   <>
                     此工具仅检测嵌入的数字签名和水印标记。
-                    <strong>未检测到标记不代表图片不是 AI 生成的</strong>
+                    <strong className="text-destructive">未检测到标记不代表图片不是 AI 生成的</strong>
                     ——许多 AI 工具（如 Midjourney、本地运行的 Stable
                     Diffusion）不添加任何可检测的标记，或标记可能已被移除。
                     请结合其他判断方法综合评估。
@@ -289,7 +289,7 @@ export function VerificationResult({ result }: VerificationResultProps) {
                 ) : (
                   <>
                     This tool only detects embedded digital signatures and watermark markers.
-                    <strong> Not detecting a marker does not mean the image is not AI-generated</strong>
+                    <strong className="text-destructive"> Not detecting a marker does not mean the image is not AI-generated</strong>
                     —many AI tools (such as Midjourney, locally run Stable
                     Diffusion) do not add any detectable markers, or markers may have been removed.
                     Please combine with other judgment methods for comprehensive evaluation.
