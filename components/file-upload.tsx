@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { Upload, ImageIcon, X, FileWarning } from "lucide-react";
+import { useCallback, useState, useEffect } from "react";
+import { Upload, ImageIcon, X, FileWarning, Clipboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface FileUploadProps {
@@ -117,6 +117,43 @@ export function FileUpload({
     setError(null);
   }, []);
 
+  // 处理 Ctrl+V 粘贴
+  const handlePaste = useCallback(
+    (e: ClipboardEvent) => {
+      if (disabled || isLoading) return;
+
+      const items = e.clipboardData?.items;
+      if (!items) return;
+
+      for (const item of items) {
+        if (item.type.startsWith("image/") || item.type.startsWith("video/")) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) {
+            // 为粘贴的文件生成一个名称
+            const extension = file.type.split("/")[1] || "png";
+            const pastedFile = new File(
+              [file],
+              `pasted-image-${Date.now()}.${extension}`,
+              { type: file.type }
+            );
+            handleFile(pastedFile);
+          }
+          break;
+        }
+      }
+    },
+    [handleFile, disabled, isLoading]
+  );
+
+  // 添加全局粘贴事件监听
+  useEffect(() => {
+    document.addEventListener("paste", handlePaste);
+    return () => {
+      document.removeEventListener("paste", handlePaste);
+    };
+  }, [handlePaste]);
+
   return (
     <div className="w-full">
       <div
@@ -191,6 +228,10 @@ export function FileUpload({
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 或点击选择文件
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground flex items-center justify-center gap-1">
+                <Clipboard className="w-3 h-3" />
+                <span>支持 Ctrl+V 粘贴图片</span>
               </p>
             </div>
 
