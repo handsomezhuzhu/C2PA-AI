@@ -14,6 +14,7 @@ import {
   Info,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
 } from "lucide-react";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -296,6 +297,44 @@ export function VerificationResult({ result }: VerificationResultProps) {
                   </>
                 )}
               </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* OpenAI SynthID 验证引导 */}
+      <Card className="border-blue-500/20 bg-blue-500/5">
+        <CardContent className="py-4">
+          <div className="flex items-start gap-3">
+            <Bot className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
+            <div className="text-sm">
+              <p className="font-medium text-foreground mb-1">
+                {language === "zh" ? "进一步验证 OpenAI 生成的图片" : "Further Verify OpenAI Generated Images"}
+              </p>
+              <p className="text-muted-foreground mb-3">
+                {language === "zh" ? (
+                  <>
+                    OpenAI 的图片同时使用 C2PA 签名和 SynthID 隐写水印。SynthID 是像素级水印，
+                    即使图片被裁剪、压缩或截图，水印仍可能保留。本工具仅检测 C2PA 签名，
+                    如需检测 SynthID 水印，请使用 OpenAI 官方验证工具。
+                  </>
+                ) : (
+                  <>
+                    OpenAI images use both C2PA signatures and SynthID steganographic watermarks. SynthID is a pixel-level watermark
+                    that may remain even if the image is cropped, compressed, or screenshotted. This tool only detects C2PA signatures.
+                    To detect SynthID watermarks, please use the OpenAI official verification tool.
+                  </>
+                )}
+              </p>
+              <a
+                href="https://openai.com/index/verify/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-blue-500 text-white hover:bg-blue-600 transition-colors font-medium"
+              >
+                {language === "zh" ? "前往 OpenAI 官方验证工具" : "Go to OpenAI Official Verification Tool"}
+                <ExternalLink className="w-4 h-4" />
+              </a>
             </div>
           </div>
         </CardContent>
